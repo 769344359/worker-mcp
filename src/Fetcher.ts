@@ -1,4 +1,4 @@
-import { JSDOM } from "jsdom";
+import * as cheerio from "cheerio";
 import TurndownService from "turndown";
 import is_ip_private from "private-ip";
 import { RequestPayload } from "./types.js";
@@ -8,7 +8,7 @@ export class Fetcher {
     if (startIndex >= text.length) {
       return "";
     }
-    
+
     const end = maxLength > 0 ? Math.min(startIndex + maxLength, text.length) : text.length;
     return text.substring(startIndex, end);
   }
@@ -47,14 +47,14 @@ export class Fetcher {
     try {
       const response = await this._fetch(requestPayload);
       let html = await response.text();
-      
+
       // Apply length limits
       html = this.applyLengthLimits(
-        html, 
-        requestPayload.max_length ?? 5000, 
+        html,
+        requestPayload.max_length ?? 5000,
         requestPayload.start_index ?? 0
       );
-      
+
       return { content: [{ type: "text", text: html }], isError: false };
     } catch (error) {
       return {
@@ -69,14 +69,14 @@ export class Fetcher {
       const response = await this._fetch(requestPayload);
       const json = await response.json();
       let jsonString = JSON.stringify(json);
-      
+
       // Apply length limits
       jsonString = this.applyLengthLimits(
         jsonString,
         requestPayload.max_length ?? 5000,
         requestPayload.start_index ?? 0
       );
-      
+
       return {
         content: [{ type: "text", text: jsonString }],
         isError: false,
@@ -94,17 +94,13 @@ export class Fetcher {
       const response = await this._fetch(requestPayload);
       const html = await response.text();
 
-      const dom = new JSDOM(html);
-      const document = dom.window.document;
+      const $ = cheerio.load(html);
+      $("script").remove();
+      $("style").remove();
 
-      const scripts = document.getElementsByTagName("script");
-      const styles = document.getElementsByTagName("style");
-      Array.from(scripts).forEach((script) => script.remove());
-      Array.from(styles).forEach((style) => style.remove());
-
-      const text = document.body.textContent || "";
+      const text = $("body").text() || "";
       let normalizedText = text.replace(/\s+/g, " ").trim();
-      
+
       // Apply length limits
       normalizedText = this.applyLengthLimits(
         normalizedText,
@@ -130,14 +126,14 @@ export class Fetcher {
       const html = await response.text();
       const turndownService = new TurndownService();
       let markdown = turndownService.turndown(html);
-      
+
       // Apply length limits
       markdown = this.applyLengthLimits(
         markdown,
         requestPayload.max_length ?? 5000,
         requestPayload.start_index ?? 0
       );
-      
+
       return { content: [{ type: "text", text: markdown }], isError: false };
     } catch (error) {
       return {

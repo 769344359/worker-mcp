@@ -11,7 +11,7 @@ import { Fetcher } from "./Fetcher.js";
 import process from "process";
 import { downloadLimit } from "./types.js";
 
-const server = new Server(
+export const server = new Server(
   {
     name: "zcaceres/fetch",
     version: "0.1.0",
@@ -160,12 +160,11 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
   throw new Error("Tool not found");
 });
 
-async function main() {
+// For stdio compatibility (original behavior)
+if (process.env.NODE_ENV !== 'test' && import.meta.url.endsWith('index.ts')) {
   const transport = new StdioServerTransport();
-  await server.connect(transport);
+  server.connect(transport).catch((error) => {
+    console.error("Fatal error in main():", error);
+    process.exit(1);
+  });
 }
-
-main().catch((error) => {
-  console.error("Fatal error in main():", error);
-  process.exit(1);
-});
